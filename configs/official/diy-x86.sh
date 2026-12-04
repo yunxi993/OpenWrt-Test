@@ -99,8 +99,8 @@ if [ "$openwrt_branch" = "main" ]; then
     rm -rf feeds/luci/modules/luci-mod-network/htdocs/luci-static/resources/view/network/dns.js
     cp -rf "$GITHUB_WORKSPACE/diy/dnsmasqredir/." feeds/luci/modules/luci-mod-network/htdocs/luci-static/resources/view/network/
 
-    rm -rf feeds/luci/applications/luci-app-firewall/htdocs/luci-static/resources/view/firewall/zones.js
-    cp -rf "$GITHUB_WORKSPACE/diy/fullcone/zones.js" feeds/luci/applications/luci-app-firewall/htdocs/luci-static/resources/view/firewall/
+#    rm -rf feeds/luci/applications/luci-app-firewall/htdocs/luci-static/resources/view/firewall/zones.js
+#    cp -rf "$GITHUB_WORKSPACE/diy/fullcone/zones.js" feeds/luci/applications/luci-app-firewall/htdocs/luci-static/resources/view/firewall/
 
     echo '
 msgid "DNS redirect"
