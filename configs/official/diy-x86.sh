@@ -95,9 +95,9 @@ exit 0
 '> ./package/base-files/files/etc/rc.local
 
 # main
-if [ "$openwrt_branch" = "main" ]; then
-    rm -rf feeds/luci/modules/luci-mod-network/htdocs/luci-static/resources/view/network/dns.js
-    cp -rf "$GITHUB_WORKSPACE/diy/dnsmasqredir/." feeds/luci/modules/luci-mod-network/htdocs/luci-static/resources/view/network/
+#if [ "$openwrt_branch" = "main" ]; then
+#    rm -rf feeds/luci/modules/luci-mod-network/htdocs/luci-static/resources/view/network/dns.js
+#    cp -rf "$GITHUB_WORKSPACE/diy/dnsmasqredir/." feeds/luci/modules/luci-mod-network/htdocs/luci-static/resources/view/network/
 
 #    rm -rf feeds/luci/applications/luci-app-firewall/htdocs/luci-static/resources/view/firewall/zones.js
 #    cp -rf "$GITHUB_WORKSPACE/diy/fullcone/zones.js" feeds/luci/applications/luci-app-firewall/htdocs/luci-static/resources/view/firewall/
@@ -118,7 +118,7 @@ msgstr "启用 FullCone NAT"
 msgid "Enable FullCone NAT6"
 msgstr "启用 FullCone NAT6"
 ' >> feeds/luci/applications/luci-app-firewall/po/zh_Hans/firewall.po
-fi
+#fi
 
 # 2512
 #if [ "$openwrt_branch" = "openwrt-25.12" ]; then
