@@ -16,5 +16,5 @@ A template for building OpenWrt with GitHub Actions
 ## Credits
 - [OpenWrt](https://github.com/openwrt/openwrt)
 - [GitHub Actions](https://github.com/features/actions)
-- [immortalwrt]([text](https://github.com/immortalwrt/immortalwrt))
+- [immortalwrt](https://github.com/immortalwrt/immortalwrt)
 - [Lean's OpenWrt](https://github.com/coolsnowwolf/lede)
