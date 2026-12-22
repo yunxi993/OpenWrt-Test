@@ -45,8 +45,8 @@ jobs:
               "'packet=pts_time,duration_time'",
               '$AvSyncToleranceSeconds = 0.15',
               '$VideoDurationToleranceSeconds = 1.0',
-              "Test-MergedOutputTiming -OutputPath $tempOutput -Records $records -WorkingPathProperty 'FirstPassWorkPath'",
-              "Test-MergedOutputTiming -OutputPath $tempOutput -Records $records -WorkingPathProperty 'WorkPath'",
+              'Test-MergedOutputTiming -OutputPath $tempOutput -Records $records -WorkingPathProperty ''FirstPassWorkPath''',
+              'Test-MergedOutputTiming -OutputPath $tempOutput -Records $records -WorkingPathProperty ''WorkPath''',
               'if ($currentFieldOrder -cne $targetFieldOrder)',
               '@{ Expression = { [double]$_.DurationSeconds }; Ascending = $true }',
               '$workingIndex = [int]$record.SortIndex'
