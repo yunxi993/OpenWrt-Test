@@ -1,0 +1,102 @@
+name: Publish FFmpeg PowerShell Script
+
+on:
+  push:
+    branches:
+      - release-ffmpeg-script-final
+    paths:
+      - ffmpeg_final.ps1
+
+permissions:
+  contents: write
+
+jobs:
+  validate:
+    name: Validate PowerShell 5.1 syntax
+    runs-on: windows-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Parse and check script invariants
+        shell: powershell
+        run: |
+          $scriptPath = Join-Path $env:GITHUB_WORKSPACE 'ffmpeg_final.ps1'
+          $tokens = $null
+          $parseErrors = $null
+          [void][System.Management.Automation.Language.Parser]::ParseFile(
+              $scriptPath,
+              [ref]$tokens,
+              [ref]$parseErrors
+          )
+
+          if (@($parseErrors).Count -gt 0) {
+              $parseErrors | ForEach-Object {
+                  Write-Host ("Line {0}: {1}" -f $_.Extent.StartLineNumber, $_.Message)
+              }
+              throw 'Windows PowerShell 5.1 syntax validation failed.'
+          }
+
+          $text = [System.IO.File]::ReadAllText($scriptPath)
+          $required = @(
+              '-NotePropertyName RawMedia',
+              'if ($currentFieldOrder -cne $targetFieldOrder)',
+              '@{ Expression = { [double]$_.DurationSeconds }; Ascending = $true }',
+              '$workingIndex = [int]$record.SortIndex'
+          )
+
+          foreach ($item in $required) {
+              if (-not $text.Contains($item)) {
+                  throw "Required script invariant is missing: $item"
+              }
+          }
+
+          $forbidden = @(
+              '$record.RawMedia = Get-MediaInfo',
+              'if ($record.HasSequence -and $currentFieldOrder',
+              'Unnumbered file is forced to Stream Copy'
+          )
+
+          foreach ($item in $forbidden) {
+              if ($text.Contains($item)) {
+                  throw "Forbidden old logic is still present: $item"
+              }
+          }
+
+          Write-Host 'Windows PowerShell 5.1 parsing and script invariant checks passed.'
+
+  publish:
+    name: Publish Release asset
+    needs: validate
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Create GitHub Release and upload script
+        uses: ncipollo/release-action@v1
+        with:
+          tag: ffmpeg-script-final-20261223
+          commit: ${{ github.sha }}
+          name: FFmpeg PowerShell Batch Script Final
+          artifacts: ffmpeg_final.ps1
+          artifactErrorsFailBuild: true
+          allowUpdates: true
+          makeLatest: false
+          draft: false
+          prerelease: false
+          token: ${{ secrets.GITHUB_TOKEN }}
+          body: |
+            ## Included
+            - Complete Windows PowerShell script for TS and MP4 processing.
+            - Lossless first-pass remux and concat merge.
+            - Selective video and audio re-encoding when required.
+            - Shortest-processing-time-first scheduling for re-encode jobs.
+            - Original playback order retained for working-file numbering and final merge.
+            - FFmpeg CPU hard limit configured to 60%.
+
+            ## Validation
+            - Windows PowerShell 5.1 parser validation runs before publishing.
+            - Static checks verify the corrected RawMedia property handling, field-order comparison,
+              SPT scheduling, and stable playback indexing.
+            - End-to-end media processing has not been run against your local TS/MP4 files.
