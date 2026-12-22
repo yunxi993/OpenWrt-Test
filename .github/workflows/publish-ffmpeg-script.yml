@@ -12,7 +12,7 @@ permissions:
 
 jobs:
   validate:
-    name: Validate PowerShell 5.1 syntax
+    name: Validate PowerShell 5.1 syntax and logic
     runs-on: windows-latest
     steps:
       - name: Checkout
@@ -40,6 +40,13 @@ jobs:
           $text = [System.IO.File]::ReadAllText($scriptPath)
           $required = @(
               '-NotePropertyName RawMedia',
+              'function Get-StreamTimeline',
+              'function Test-MergedOutputTiming',
+              "'packet=pts_time,duration_time'",
+              '$AvSyncToleranceSeconds = 0.15',
+              '$VideoDurationToleranceSeconds = 1.0',
+              "Test-MergedOutputTiming -OutputPath $tempOutput -Records $records -WorkingPathProperty 'FirstPassWorkPath'",
+              "Test-MergedOutputTiming -OutputPath $tempOutput -Records $records -WorkingPathProperty 'WorkPath'",
               'if ($currentFieldOrder -cne $targetFieldOrder)',
               '@{ Expression = { [double]$_.DurationSeconds }; Ascending = $true }',
               '$workingIndex = [int]$record.SortIndex'
@@ -54,7 +61,9 @@ jobs:
           $forbidden = @(
               '$record.RawMedia = Get-MediaInfo',
               'if ($record.HasSequence -and $currentFieldOrder',
-              'Unnumbered file is forced to Stream Copy'
+              'Unnumbered file is forced to Stream Copy',
+              'First-pass source compatibility check failed',
+              '$firstPassExpectedDuration'
           )
 
           foreach ($item in $forbidden) {
@@ -82,21 +91,31 @@ jobs:
           artifacts: ffmpeg_final.ps1
           artifactErrorsFailBuild: true
           allowUpdates: true
+          replacesArtifacts: true
           makeLatest: false
           draft: false
           prerelease: false
           token: ${{ secrets.GITHUB_TOKEN }}
           body: |
-            ## Included
-            - Complete Windows PowerShell script for TS and MP4 processing.
-            - Lossless first-pass remux and concat merge.
-            - Selective video and audio re-encoding when required.
-            - Shortest-processing-time-first scheduling for re-encode jobs.
-            - Original playback order retained for working-file numbering and final merge.
-            - FFmpeg CPU hard limit configured to 60%.
+            ## Processing
+            - First stage performs TS/MP4-to-MP4 remuxing with stream copy.
+            - All first-stage working MP4 files are merged with the concat demuxer and stream copy.
+            - Only after merging, the output is checked using packet presentation timestamps.
+
+            ## First-stage timing checks
+            - Each working file's audio/video start, end and duration offsets are checked.
+            - The merged output's audio/video start, end and duration offsets are checked.
+            - Merged video timeline duration is compared with the sum of the working-file video timelines.
+            - Default A/V timestamp tolerance: 0.15 seconds.
+            - Default video duration tolerance: 1.0 second.
+            - A full output decode test is also retained.
+
+            ## Fallback
+            - If the first stage fails, selective video/audio re-encoding is planned from the majority parameter group.
+            - Re-encoding jobs run shortest-duration-first while final playback order remains unchanged.
+            - The fallback output also passes the timing checks, even when no stream was re-encoded.
 
             ## Validation
-            - Windows PowerShell 5.1 parser validation runs before publishing.
-            - Static checks verify the corrected RawMedia property handling, field-order comparison,
-              SPT scheduling, and stable playback indexing.
-            - End-to-end media processing has not been run against your local TS/MP4 files.
+            - Windows PowerShell 5.1 parser and static logic checks run before publication.
+            - The timestamp checks evaluate stream timing metadata. They cannot establish perceptual lip-sync from picture content.
+            - End-to-end processing has not been run against your local TS/MP4 files.
