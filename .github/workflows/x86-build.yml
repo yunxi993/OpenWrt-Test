@@ -97,7 +97,7 @@ jobs:
         EOF
 
         echo "::group::Initialize APT"
-        retry sudo timeout --signal=TERM --kill-after=15s 3m \
+        retry sudo timeout --signal=TERM --kill-after=15s 5m \
           bash "$APT_SCRIPT" "${PACKAGES[@]}"
         echo "::endgroup::"
 
