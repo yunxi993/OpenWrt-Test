@@ -42,12 +42,6 @@ echo "::endgroup::"
 #    cp -rf "$GITHUB_WORKSPACE/diy/fullcone/firewall4" package/network/config/
 #fi
 
-ls package/network/services/dnsmasq
-ls -d package/network/utils/fullconenat-nft
-ls -d package/libs/libnftnl
-ls -d package/network/utils/nftables
-ls -d package/network/config/firewall4
-
 # 2512
 #if [ "$openwrt_branch" = "openwrt-25.12" ]; then
 #    rm -rf package/network/services/dnsmasq
