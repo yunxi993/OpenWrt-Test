@@ -1548,7 +1548,6 @@ dnsmasq_start()
 	[ -e "$hostsfile" ] && procd_add_jail_mount $hostsfile
 
 	procd_close_instance
-}
 
 	config_get_bool dns_redirect "$cfg" dns_redirect 0
 	config_get dns_port "$cfg" port 53
@@ -1557,6 +1556,7 @@ dnsmasq_start()
 		nft add chain inet dnsmasq prerouting "{ type nat hook prerouting priority -95; policy accept; }"
 		nft add rule inet dnsmasq prerouting "meta nfproto { ipv4, ipv6 } udp dport 53 counter redirect to :$dns_port comment \"DNSMASQ HIJACK\""
 	fi
+}
 
 # The instance to start at boot is the first one that this host resolves
 # through: it writes resolv.conf, serves DNS on the standard port and
@@ -1622,6 +1622,12 @@ dnsmasq_stop()
 		mv -f "$RESOLVCONF.$cfg" "$RESOLVCONF"
 		dnsmasq_resolvconf_link
 	}
+}
+
+nftables_clear()
+{
+	! nft --check list table inet dnsmasq > "/dev/null" 2>&1 || \
+		nft delete table inet dnsmasq
 }
 
 add_interface_trigger()
@@ -1771,6 +1777,8 @@ start_service() {
 }
 
 reload_service() {
+	nftables_clear
+
 	local instance="$1"
 	local cfg running=""
 
@@ -1848,4 +1856,6 @@ stop_service() {
 		# instance leaves the results to the others.
 		rm -f "$DHCPPROBEDIR"/*
 	fi
+
+	nftables_clear
 }
