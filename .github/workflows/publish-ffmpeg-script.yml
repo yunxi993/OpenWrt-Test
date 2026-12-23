@@ -1,0 +1,121 @@
+name: Publish FFmpeg PowerShell Script
+
+on:
+  push:
+    branches:
+      - release-ffmpeg-script-final
+    paths:
+      - ffmpeg_final.ps1
+
+permissions:
+  contents: write
+
+jobs:
+  validate:
+    name: Validate PowerShell 5.1 syntax and logic
+    runs-on: windows-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Parse and check script invariants
+        shell: powershell
+        run: |
+          $scriptPath = Join-Path $env:GITHUB_WORKSPACE 'ffmpeg_final.ps1'
+          $tokens = $null
+          $parseErrors = $null
+          [void][System.Management.Automation.Language.Parser]::ParseFile(
+              $scriptPath,
+              [ref]$tokens,
+              [ref]$parseErrors
+          )
+
+          if (@($parseErrors).Count -gt 0) {
+              $parseErrors | ForEach-Object {
+                  Write-Host ("Line {0}: {1}" -f $_.Extent.StartLineNumber, $_.Message)
+              }
+              throw 'Windows PowerShell 5.1 syntax validation failed.'
+          }
+
+          $text = [System.IO.File]::ReadAllText($scriptPath)
+          $required = @(
+              '-NotePropertyName RawMedia',
+              'function Get-StreamTimeline',
+              'function Test-MergedOutputTiming',
+              "'packet=pts_time,duration_time'",
+              '$AvSyncToleranceSeconds = 0.15',
+              '$VideoDurationToleranceSeconds = 1.0',
+              'Test-MergedOutputTiming -OutputPath $tempOutput -Records $records -WorkingPathProperty ''FirstPassWorkPath''',
+              'Test-MergedOutputTiming -OutputPath $tempOutput -Records $records -WorkingPathProperty ''WorkPath''',
+              'if ($currentFieldOrder -cne $targetFieldOrder)',
+              '@{ Expression = { [double]$_.DurationSeconds }; Ascending = $true }',
+              '$workingIndex = [int]$record.SortIndex'
+          )
+
+          foreach ($item in $required) {
+              if (-not $text.Contains($item)) {
+                  throw "Required script invariant is missing: $item"
+              }
+          }
+
+          $forbidden = @(
+              '$record.RawMedia = Get-MediaInfo',
+              'if ($record.HasSequence -and $currentFieldOrder',
+              'Unnumbered file is forced to Stream Copy',
+              'First-pass source compatibility check failed',
+              '$firstPassExpectedDuration'
+          )
+
+          foreach ($item in $forbidden) {
+              if ($text.Contains($item)) {
+                  throw "Forbidden old logic is still present: $item"
+              }
+          }
+
+          Write-Host 'Windows PowerShell 5.1 parsing and script invariant checks passed.'
+
+  publish:
+    name: Publish Release asset
+    needs: validate
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Create GitHub Release and upload script
+        uses: ncipollo/release-action@v1
+        with:
+          tag: ffmpeg-script-final-20261223
+          commit: ${{ github.sha }}
+          name: FFmpeg PowerShell Batch Script Final
+          artifacts: ffmpeg_final.ps1
+          artifactErrorsFailBuild: true
+          allowUpdates: true
+          replacesArtifacts: true
+          makeLatest: false
+          draft: false
+          prerelease: false
+          token: ${{ secrets.GITHUB_TOKEN }}
+          body: |
+            ## Processing
+            - First stage performs TS/MP4-to-MP4 remuxing with stream copy.
+            - All first-stage working MP4 files are merged with the concat demuxer and stream copy.
+            - Only after merging, the output is checked using packet presentation timestamps.
+
+            ## First-stage timing checks
+            - Each working file's audio/video start, end and duration offsets are checked.
+            - The merged output's audio/video start, end and duration offsets are checked.
+            - Merged video timeline duration is compared with the sum of the working-file video timelines.
+            - Default A/V timestamp tolerance: 0.15 seconds.
+            - Default video duration tolerance: 1.0 second.
+            - A full output decode test is also retained.
+
+            ## Fallback
+            - If the first stage fails, selective video/audio re-encoding is planned from the majority parameter group.
+            - Re-encoding jobs run shortest-duration-first while final playback order remains unchanged.
+            - The fallback output also passes the timing checks, even when no stream was re-encoded.
+
+            ## Validation
+            - Windows PowerShell 5.1 parser and static logic checks run before publication.
+            - The timestamp checks evaluate stream timing metadata. They cannot establish perceptual lip-sync from picture content.
+            - End-to-end processing has not been run against your local TS/MP4 files.
