@@ -24,6 +24,7 @@ rm -rf feeds/luci/applications/{luci-app-ssr-plus,luci-app-passwall,luci-app-pas
 git clone --depth=1 --single-branch https://github.com/yunxi993/extra.git package/extra
 git clone --depth=1 --single-branch https://github.com/yunxi993/openwrt-passwall2.git package/openwrt-passwall2
 git clone --depth=1 --single-branch https://github.com/sirpdboy/luci-app-ddns-go.git package/luci-app-ddns-go
+git clone --depth=1 --single-branch https://github.com/QiuSimons/luci-app-daeuniverse.git package/luci-app-daeuniverse
 git clone --depth=1 --single-branch https://github.com/Openwrt-Passwall/openwrt-passwall-packages.git package/openwrt-passwall-packages
 #rm -rf package/openwrt-passwall-packages/xray-core
 
