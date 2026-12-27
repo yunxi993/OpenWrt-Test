@@ -33,76 +33,27 @@ jobs:
     - name: Checkout
       uses: actions/checkout@v7
 
+    - name: Install Rust toolchain
+      uses: dtolnay/rust-toolchain@stable
+
     - name: Initialization environment
-      timeout-minutes: 8
+      timeout-minutes: 5
       run: |
-        set -euo pipefail
-
-        DEPENDS_FILE="$(mktemp)"
-        APT_SCRIPT="$(mktemp)"
-        trap 'rm -f "$DEPENDS_FILE" "$APT_SCRIPT"' EXIT
-
-        # Retry once if the command fails or times out.
-        retry() {
-          local attempt=1
-          local rc=0
-
-          until "$@"; do
-            rc=$?
-
-            if (( attempt >= 2 )); then
-              echo "::error::Initialization failed after 2 attempts"
-              return "$rc"
-            fi
-
-            echo "::warning::Initialization failed. Retrying in 10 seconds..."
-            sleep 10
-            attempt=$((attempt + 1))
-          done
-        }
-
-        # Download dependency list.
-        retry curl -fsSL \
-          --connect-timeout 10 \
-          --max-time 30 \
-          https://raw.githubusercontent.com/yunxi993/OpenWrt-Test/main/depends \
-          -o "$DEPENDS_FILE"
-
-        test -s "$DEPENDS_FILE"
-
-        mapfile -t PACKAGES < <(
-          tr '[:space:]' '\n' < "$DEPENDS_FILE" |
-          sed '/^$/d'
-        )
-
-        ((${#PACKAGES[@]} > 0))
-
-        # Prepare APT initialization script.
-        cat > "$APT_SCRIPT" <<'EOF'
-        set -euo pipefail
-        export DEBIAN_FRONTEND=noninteractive
-
-        APT_OPTIONS=(
-          -o Acquire::Retries=1
-          -o Acquire::http::Timeout=15
-          -o Acquire::https::Timeout=15
-          -o DPkg::Lock::Timeout=60
-        )
-
-        dpkg --configure -a
-        apt-get "${APT_OPTIONS[@]}" update
-        apt-get "${APT_OPTIONS[@]}" install -y "$@"
-        apt-get "${APT_OPTIONS[@]}" autoremove --purge -y
-        apt-get clean
-        EOF
-
-        echo "::group::Initialize APT"
-        retry sudo timeout --signal=TERM --kill-after=15s 5m \
-          bash "$APT_SCRIPT" "${PACKAGES[@]}"
-        echo "::endgroup::"
-
+        mapfile -t PACKAGES < <(xargs -n1 < depends)
+        sudo apt-get -qq update
+        sudo apt-get -qq install -y "${PACKAGES[@]}"
+        sudo apt-get -qq autoremove --purge -y
+        sudo apt-get -qq clean
         sudo timedatectl set-timezone "$TZ"
-
+        echo "::group::Print bpf-linker install info..."
+        mkdir -p "$HOME/.cargo/bin"
+        export PATH="$HOME/.cargo/bin:$PATH"
+        echo "$HOME/.cargo/bin" >> "$GITHUB_PATH"
+        curl -fsSL --retry 1 \
+          https://github.com/aya-rs/bpf-linker/releases/latest/download/bpf-linker-x86_64-unknown-linux-musl.tar.zst |
+          tar --zstd -xf - -C "$HOME/.cargo/bin"
+        cargo install --locked -q cargo-zigbuild
+        echo "::endgroup::"
         df -hT
 
     - name: Fast Free Space
@@ -115,7 +66,7 @@ jobs:
     - name: Clone source code
       run: |
         set -euo pipefail
-        git clone --depth 1 --single-branch $REPO_URL -b ${{ matrix.branch }} openwrt
+        git clone --single-branch $REPO_URL -b ${{ matrix.branch }} openwrt
 
         echo "=============================================="
         echo "Current Release Date: $(date +"%Y-%m-%d %H:%M:%S")"
@@ -264,7 +215,7 @@ jobs:
         echo "=============== end ===================="
 
     - name: Upload Firmware to Release
-      uses: ncipollo/release-action@v1
+      uses: ncipollo/release-action@v1.21.0
       with:
         name: x86_64 ${{ needs.build.outputs.rel_date }}
         tag: ${{ needs.build.outputs.tag_date }}
